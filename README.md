@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/konsole-capture.svg" width="96" alt=""></p>
+
 # Konsole Capture
 
 > [!WARNING]
@@ -9,7 +11,7 @@ reboot. Nothing runs while it is closed.
 It is made for people who keep several coding agents open at once: every Claude Code and
 Antigravity CLI (`agy`) tab comes back in its own conversation.
 
-<p align="center"><img src="docs/sessions.png" width="460" alt="The list of saved sessions, each with buttons to show, close or reopen it"></p>
+<p align="center"><img src="docs/sessions.png" width="510" alt="The list of saved sessions, each with buttons to show, close or reopen it"></p>
 
 ## How it works
 
@@ -66,8 +68,8 @@ Your agents' conversations are never deleted. They belong to Claude Code and `ag
 It is written in Rust with [GPUI](https://crates.io/crates/gpui) and draws its own title bar.
 Colours and font come from your Plasma colour scheme. With the
 [Klassy](https://github.com/paulmcauley/klassy) decoration it also uses its title bar opacity,
-and the window buttons are drawn like Klassy's. KWin draws the shadow, so the window looks like
-any other.
+and the window buttons are drawn like Klassy's. KWin draws the shadow around it, in the
+size set in Klassy.
 
 ## How it finds things
 
