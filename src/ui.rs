@@ -1,7 +1,8 @@
 use crate::{
     konsole::{self, LiveWindow, Program, Tab},
     store::{self, Reopened, Saved},
-    style::{Assets, Palette, RADIUS},
+    shadow::Shadow,
+    style::{self, Assets, Palette, RADIUS},
 };
 use gpui::{prelude::*, *};
 use gpui_component::{
@@ -34,6 +35,7 @@ struct Main {
     /// Colour of the hovered window button, which the window's outline takes, as in Klassy.
     hot: Option<Hsla>,
     focus: FocusHandle,
+    shadow: Option<Shadow>,
 }
 
 pub fn run() {
@@ -207,6 +209,7 @@ impl Main {
             moving: false,
             hot: None,
             focus,
+            shadow: style::shadow().and_then(|s| Shadow::new(window, s, f32::from(RADIUS))),
         }
     }
 
@@ -695,6 +698,10 @@ impl Render for Main {
             _ => None,
         };
         let round = if window.is_maximized() { px(0.) } else { RADIUS };
+        let floating = !window.is_maximized() && !window.is_fullscreen();
+        if let Some(s) = &mut self.shadow {
+            s.show(floating);
+        }
         window.set_client_inset(px(0.));
         window.set_client_corner_radii(Corners::all(round));
         let theme = Theme::global(cx);

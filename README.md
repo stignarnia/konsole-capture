@@ -66,7 +66,8 @@ Your agents' conversations are never deleted. They belong to Claude Code and `ag
 It is written in Rust with [GPUI](https://crates.io/crates/gpui) and draws its own title bar.
 Colours and font come from your Plasma colour scheme. With the
 [Klassy](https://github.com/paulmcauley/klassy) decoration it also uses its title bar opacity,
-and the window buttons are drawn like Klassy's.
+and the window buttons are drawn like Klassy's. KWin draws the shadow, so the window looks like
+any other.
 
 ## How it finds things
 

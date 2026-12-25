@@ -1,6 +1,6 @@
 //! Colours, opacity and font come from the running Plasma theme, so the window looks like the others.
 
-use crate::konsole::home;
+use crate::{konsole::home, shadow::Shape};
 use gpui::{App, AssetSource, Hsla, Pixels, Rgba, SharedString, hsla, px};
 use gpui_component::{Theme, ThemeMode};
 use std::{borrow::Cow, collections::HashMap, fs};
@@ -48,6 +48,13 @@ fn colour(v: &str) -> Option<Hsla> {
     let [r, g, b] = c.as_slice() else { return None };
     let f = |x: &u8| *x as f32 / 255.;
     Some(Rgba { r: f(r), g: f(g), b: f(b), a: 1. }.into())
+}
+
+/// The shadow chosen in Klassy, or the one it and Breeze have by default.
+pub fn shadow() -> Option<Shape> {
+    let klassy = read_ini(".config/klassy/klassyrc");
+    let size = klassy.iter().find(|((_, k), _)| k == "ShadowSize").map(|(_, v)| v.as_str());
+    Shape::named(size)
 }
 
 impl Palette {

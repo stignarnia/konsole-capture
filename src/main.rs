@@ -1,4 +1,5 @@
 mod konsole;
+mod shadow;
 mod store;
 mod style;
 mod ui;

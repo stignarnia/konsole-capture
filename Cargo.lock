@@ -3050,8 +3050,11 @@ dependencies = [
  "gpui-base",
  "gpui-component",
  "gpui_platform",
+ "raw-window-handle",
  "serde",
  "serde_json",
+ "wayland-client",
+ "wayland-protocols-plasma",
 ]
 
 [[package]]
