@@ -1,0 +1,1 @@
+{ "KPlugin": { "Name": "Sessions", "Description": "Save Konsole windows and open them again", "License": "MIT", "Version": "@KONSOLE_VERSION@" } }

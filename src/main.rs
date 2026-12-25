@@ -28,6 +28,17 @@ fn main() {
                 s.tabs.iter().for_each(|t| println!("   {t:?}"));
             }
         }),
+        // For the panel inside Konsole.
+        ["panel"] => store::panel(None).map(|j| println!("{j}")),
+        ["panel", pid, path] => {
+            store::panel(pid.parse().ok().map(|p| (p, *path))).map(|j| println!("{j}"))
+        }
+        ["warning", id] => store::load().map(|all| {
+            let live = all.iter().find(|s| s.id == *id).and_then(|s| s.window.as_ref()?.read());
+            if let Some(w) = live.as_ref().and_then(store::warning) {
+                println!("{w}");
+            }
+        }),
         ["capture", pid, path, name] => konsole::windows()
             .into_iter()
             .find(|w| w.at.pid.to_string() == *pid && w.at.path == *path)

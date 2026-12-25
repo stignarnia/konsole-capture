@@ -1,7 +1,8 @@
 //! The saved sessions, and what can be done with them.
 
-use crate::konsole::{self, LiveWindow, Program, Tab, WindowRef, home};
+use crate::konsole::{self, Closed, LiveWindow, Program, Tab, WindowRef, home};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::{
     fs,
     io::Write,
@@ -115,6 +116,91 @@ pub fn capture(w: &LiveWindow, name: &str) -> Result<Saved, String> {
     Ok(saved)
 }
 
+/// "3 Claude · 1 agy · 2 shells"
+pub fn contents(tabs: &[Tab]) -> String {
+    let count = |f: fn(&Program) -> bool| tabs.iter().filter(|t| f(&t.program)).count();
+    let plural = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
+    let mut parts = vec![];
+    match count(|p| matches!(p, Program::Claude { .. })) {
+        0 => {}
+        n => parts.push(format!("{n} Claude")),
+    }
+    match count(|p| matches!(p, Program::Agy { .. })) {
+        0 => {}
+        n => parts.push(format!("{n} agy")),
+    }
+    match count(|p| matches!(p, Program::Command { .. })) {
+        0 => {}
+        n => parts.push(plural(n, "command")),
+    }
+    match count(|p| matches!(p, Program::Shell)) {
+        0 => {}
+        n => parts.push(plural(n, "shell")),
+    }
+    parts.join(" · ")
+}
+
+/// What one tab will come back as.
+pub fn describe(tab: &Tab) -> (String, String) {
+    let folder = folder_name(&tab.cwd);
+    match &tab.program {
+        Program::Shell => ("Shell".into(), folder),
+        Program::Command { line } => (line.clone(), folder),
+        Program::Claude { id, name, config, .. } => {
+            // ~/.claude-work shows as "Claude (work)"
+            let account = config
+                .as_deref()
+                .map(|c| folder_name(c).replace(".claude", ""))
+                .map(|c| c.trim_matches(['-', '_', '.']).to_string())
+                .filter(|c| !c.is_empty())
+                .map_or(String::new(), |c| format!(" ({c})"));
+            let what = match (id, name) {
+                (None, _) => "New conversation".into(),
+                (_, Some(n)) => n.clone(),
+                _ => "Conversation".into(),
+            };
+            (what, format!("Claude{account} · {folder}"))
+        }
+        Program::Agy { id } => {
+            let what = if id.is_some() { "Conversation" } else { "New conversation" };
+            (what.into(), format!("agy · {folder}"))
+        }
+    }
+}
+
+/// What to ask before closing this window, if that would interrupt an agent.
+pub fn warning(w: &LiveWindow) -> Option<String> {
+    match (w.busy, w.unknown) {
+        (0, 0) => None,
+        (0, _) => Some("agy may still be working. Close anyway?".into()),
+        (1, _) => Some("1 agent is still working. Close anyway?".into()),
+        (n, _) => Some(format!("{n} agents are still working. Close anyway?")),
+    }
+}
+
+/// Everything the panel inside Konsole shows, as JSON. With a window, also what's in it.
+pub fn panel(window: Option<(u32, &str)>) -> Result<String, String> {
+    let all = load()?;
+    let live = window.and_then(|(pid, path)| WindowRef::new(pid, path)?.read());
+    let sessions: Vec<_> = all
+        .iter()
+        .map(|s| {
+            json!({
+                "id": s.id,
+                "name": s.name,
+                "contents": contents(&s.tabs),
+                "open": s.window.as_ref().is_some_and(WindowRef::is_open),
+                "window": s.window.as_ref().map(|w| (w.pid.to_string(), &w.path)),
+            })
+        })
+        .collect();
+    let live = live.map(|w| {
+        let name = belonging_to(&all, &w).map_or_else(|| default_name(&w.tabs), |s| s.name.clone());
+        json!({ "name": name, "tabs": w.tabs.iter().map(describe).collect::<Vec<_>>() })
+    });
+    Ok(json!({ "sessions": sessions, "window": live }).to_string())
+}
+
 fn new_id() -> String {
     let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     format!("{:x}", t.as_nanos())
@@ -160,10 +246,15 @@ pub fn close(id: &str) -> Result<(), String> {
     };
     let now = at.read().ok_or("Couldn't read the window's tabs, so it was left open")?;
     update(id, |s| s.tabs = now.tabs)?;
-    if !at.close() {
+    let closed = at.close();
+    if matches!(closed, Closed::No) {
         return Err("The window is still open: something in it didn't stop".into());
     }
-    update(id, |s| s.window = None)
+    update(id, |s| s.window = None)?;
+    match closed {
+        Closed::Emptied => Err("Saved and stopped. Close the empty window yourself".into()),
+        _ => Ok(()),
+    }
 }
 
 pub fn forget(id: &str) -> Result<(), String> {

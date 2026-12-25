@@ -1,5 +1,5 @@
 use crate::{
-    konsole::{self, LiveWindow, Program, Tab},
+    konsole::{self, LiveWindow, Tab},
     store::{self, Reopened, Saved},
     shadow::Shadow,
     style::{self, Assets, Palette, RADIUS},
@@ -106,58 +106,6 @@ fn resize_edges() -> impl Iterator<Item = Div> {
             window.start_window_resize(edge);
         })
     })
-}
-
-/// "3 Claude · 1 agy · 2 shells"
-fn contents(tabs: &[Tab]) -> String {
-    let count = |f: fn(&Program) -> bool| tabs.iter().filter(|t| f(&t.program)).count();
-    let plural = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
-    let mut parts = vec![];
-    match count(|p| matches!(p, Program::Claude { .. })) {
-        0 => {}
-        n => parts.push(format!("{n} Claude")),
-    }
-    match count(|p| matches!(p, Program::Agy { .. })) {
-        0 => {}
-        n => parts.push(format!("{n} agy")),
-    }
-    match count(|p| matches!(p, Program::Command { .. })) {
-        0 => {}
-        n => parts.push(plural(n, "command")),
-    }
-    match count(|p| matches!(p, Program::Shell)) {
-        0 => {}
-        n => parts.push(plural(n, "shell")),
-    }
-    parts.join(" · ")
-}
-
-/// What one tab will come back as.
-fn describe(tab: &Tab) -> (String, String) {
-    let folder = store::folder_name(&tab.cwd);
-    match &tab.program {
-        Program::Shell => ("Shell".into(), folder),
-        Program::Command { line } => (line.clone(), folder),
-        Program::Claude { id, name, config, .. } => {
-            // ~/.claude-work shows as "Claude (work)"
-            let account = config
-                .as_deref()
-                .map(|c| store::folder_name(c).replace(".claude", ""))
-                .map(|c| c.trim_matches(['-', '_', '.']).to_string())
-                .filter(|c| !c.is_empty())
-                .map_or(String::new(), |c| format!(" ({c})"));
-            let what = match (id, name) {
-                (None, _) => "New conversation".into(),
-                (_, Some(n)) => n.clone(),
-                _ => "Conversation".into(),
-            };
-            (what, format!("Claude{account} · {folder}"))
-        }
-        Program::Agy { id } => {
-            let what = if id.is_some() { "Conversation" } else { "New conversation" };
-            (what.into(), format!("agy · {folder}"))
-        }
-    }
 }
 
 impl Main {
@@ -336,18 +284,7 @@ impl Main {
             "Checking…",
             move || at.and_then(|w| w.read()),
             move |this, live, window, cx| {
-                let agents = |n: usize| format!("{n} agent{}", if n == 1 { "" } else { "s" });
-                let warning = match live {
-                    Some(w) if w.busy > 0 => Some(format!(
-                        "{} still working. Close anyway?",
-                        if w.busy == 1 { "1 agent is".into() } else { format!("{} are", agents(w.busy)) }
-                    )),
-                    Some(w) if w.unknown > 0 => {
-                        Some("agy may still be working. Close anyway?".to_string())
-                    }
-                    _ => None,
-                };
-                match warning {
+                match live.as_ref().and_then(store::warning) {
                     Some(w) => this.ask = Some(Ask::Close(id, w)),
                     None => this.close(&s, window, cx),
                 }
@@ -534,7 +471,7 @@ impl Main {
                     .when(open, |d| d.child(div().size(px(8.)).flex_none().rounded_full().bg(p.good)))
                     .child(self.line(s.name.clone(), false).font_weight(FontWeight::MEDIUM)),
             )
-            .child(self.line(contents(&s.tabs), true));
+            .child(self.line(store::contents(&s.tabs), true));
         let act = |f: fn(&mut Self, &Saved, &mut Window, &mut Context<Self>)| {
             let s = s.clone();
             cx.listener(move |this, _: &ClickEvent, window, cx| f(this, &s, window, cx))
@@ -602,7 +539,7 @@ impl Main {
     fn tab_lines(&self, tabs: &[Tab]) -> Vec<Div> {
         tabs.iter()
             .map(|t| {
-                let (what, place) = describe(t);
+                let (what, place) = store::describe(t);
                 div()
                     .flex()
                     .items_center()

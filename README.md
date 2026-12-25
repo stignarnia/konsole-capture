@@ -26,6 +26,13 @@ Antigravity CLI (`agy`) tab comes back in its own conversation.
 | --- | --- |
 | <img src="docs/choose.png" width="400" alt="Choosing which of two Konsole windows to save"> | <img src="docs/name.png" width="400" alt="Naming the session, with its tabs listed below"> |
 
+## Inside Konsole
+
+The same sessions are in a panel in Konsole itself. Open it with Ctrl+Shift+F3, or from
+Plugins → Show Sessions. There, Capture saves the window you are in.
+
+<p align="center"><img src="docs/panel.png" width="825" alt="Konsole with the Sessions panel on its left side"></p>
+
 ## What comes back
 
 | Tab | Comes back as |
@@ -43,6 +50,8 @@ agent that was in the middle of something is stopped, and you tell it to continu
 - KDE Plasma on Wayland, with Konsole. Tested on Plasma 6 with Konsole 26.12.
 - A recent stable Rust to build it. It needs a newer one than 1.98.
 - systemd, for `busctl`.
+- For the panel inside Konsole: CMake, a C++ compiler, and the development files of Qt 6, KDE
+  Frameworks 6 and Extra CMake Modules. Without them you still get the app.
 
 ## Install
 
@@ -52,8 +61,12 @@ cd konsole-capture
 ./install.sh
 ```
 
-This builds the app and adds it to your app menu. Everything goes in your home folder, so it
+This builds the app, adds it to your app menu and adds the panel to Konsole. To build the panel it
+downloads the source code of your Konsole version from KDE. Everything goes in your home folder, so it
 doesn't need root.
+
+Konsole ignores the panel after an update to a new feature release, such as 26.12 to 27.04. Run
+`./install.sh` again to bring it back. The app and your sessions aren't affected.
 
 To uninstall it, **along with your saved sessions**:
 

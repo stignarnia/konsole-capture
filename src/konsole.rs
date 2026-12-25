@@ -352,7 +352,18 @@ pub fn windows() -> Vec<LiveWindow> {
         .collect()
 }
 
+pub enum Closed {
+    Yes,
+    /// Everything in it stopped, but Konsole still shows the window.
+    Emptied,
+    No,
+}
+
 impl WindowRef {
+    pub fn new(pid: u32, path: &str) -> Option<Self> {
+        Some(Self { pid, start: stat(pid)?.1, path: path.into() })
+    }
+
     pub fn is_open(&self) -> bool {
         stat(self.pid).is_some_and(|s| s.1 == self.start)
             && window_paths(self.pid).contains(&self.path)
@@ -385,10 +396,10 @@ impl WindowRef {
         let _ = fs::remove_file(file);
     }
 
-    /// Close this window only. Returns whether it is gone.
-    pub fn close(&self) -> bool {
+    /// Close this window only.
+    pub fn close(&self) -> Closed {
         if !self.is_open() {
-            return true;
+            return Closed::Yes;
         }
         let service = service(self.pid);
         let procs = Procs::read();
@@ -404,15 +415,21 @@ impl WindowRef {
             .filter(|p| matches!(comm(**p).as_str(), "claude" | "agy"))
             .filter_map(|p| Some((*p, stat(*p)?.1)))
             .collect();
+        let agents_gone = || agents.iter().all(|a| stat(a.0).is_none_or(|s| s.1 != a.1));
+        let limit = Duration::from_secs(10);
         if window_paths(self.pid).len() == 1 {
             signal("TERM", &[self.pid]);
-        } else {
-            // Other windows share the process: hang up this window's tabs, as a closed terminal does.
-            signal("HUP", &all.into_iter().collect::<Vec<_>>());
+            return if wait_until(limit, || !self.is_open() && agents_gone()) { Closed::Yes } else { Closed::No };
         }
-        wait_until(Duration::from_secs(10), || {
-            !self.is_open() && agents.iter().all(|a| stat(a.0).is_none_or(|s| s.1 != a.1))
-        })
+        // Other windows share the process: hang up this window's tabs, as a closed terminal does.
+        signal("HUP", &all.into_iter().collect::<Vec<_>>());
+        if !wait_until(limit, agents_gone) {
+            return Closed::No;
+        }
+        // Konsole takes that for a crash and keeps the tabs. Only our panel can close them.
+        let panel = self.path.replace("/Windows/", "/KonsoleCapture/");
+        busctl(&["call", &service, &panel, "org.kde.konsole.capture", "closeTabs"]);
+        if wait_until(Duration::from_secs(4), || !self.is_open()) { Closed::Yes } else { Closed::Emptied }
     }
 }
 
