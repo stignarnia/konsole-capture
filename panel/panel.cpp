@@ -138,7 +138,7 @@ public:
         : _window(window)
     {
         auto *all = new QVBoxLayout(this);
-        _capture = new QPushButton(QIcon::fromTheme(QStringLiteral("konsole-capture")), QStringLiteral("Capture this window"));
+        _capture = new QPushButton(QIcon::fromTheme(QStringLiteral("konsolecapture")), QStringLiteral("Capture this window"));
         _capture->setMinimumHeight(40);
         _capture->setFont(bold(font()));
         connect(_capture, &QPushButton::clicked, this, [this] {

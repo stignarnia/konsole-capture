@@ -5,7 +5,10 @@ set -e
 cd "$(dirname "$0")"
 bin="$HOME/.local/bin/konsole-capture"
 app="$HOME/.local/share/applications/konsole-capture.desktop"
-icon="$HOME/.local/share/icons/hicolor/scalable/apps/konsole-capture.svg"
+icons="$HOME/.local/share/icons/hicolor/scalable/apps"
+# No dash: for "konsole-capture", icon themes without it would show their "konsole" instead.
+icon="$icons/konsolecapture.svg"
+old_icon="$icons/konsole-capture.svg"
 data="${XDG_DATA_HOME:-$HOME/.local/share}/konsole-capture"
 plugins="$HOME/.local/lib/qt6/plugins"
 panel="$plugins/konsoleplugins/konsole_captureplugin.so"
@@ -36,7 +39,7 @@ build_panel() {
 }
 
 if [ "$1" = remove ]; then
-  rm -f "$bin" "$app" "$icon" "$panel" "$env" "$data/sessions.json" "$data/sessions.tmp"
+  rm -f "$bin" "$app" "$icon" "$old_icon" "$panel" "$env" "$data/sessions.json" "$data/sessions.tmp"
   rm -f "${XDG_RUNTIME_DIR:-/tmp}"/konsole-capture-*
   if [ -d "$data" ]; then rmdir "$data"; fi
   echo "Konsole Capture and its saved sessions are removed."
@@ -44,6 +47,7 @@ else
   cargo build --release
   install -Dm755 target/release/konsole-capture "$bin"
   install -Dm644 assets/konsole-capture.svg "$icon"
+  rm -f "$old_icon"
   mkdir -p "$(dirname "$app")"
   cat > "$app" <<DESKTOP
 [Desktop Entry]
@@ -51,7 +55,7 @@ Type=Application
 Name=Konsole Capture
 Comment=Save Konsole windows and open them again
 Exec=$bin
-Icon=konsole-capture
+Icon=konsolecapture
 Categories=Utility;
 StartupWMClass=konsole-capture
 DESKTOP
