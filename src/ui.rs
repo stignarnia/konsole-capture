@@ -698,9 +698,10 @@ impl Render for Main {
             _ => None,
         };
         let round = if window.is_maximized() { px(0.) } else { RADIUS };
-        let floating = !window.is_maximized() && !window.is_fullscreen();
+        // Kept while maximised, as decorations do: KWin blends the old and new window when it
+        // animates the change, and they only line up if both have the shadow.
         if let Some(s) = &mut self.shadow {
-            s.show(floating);
+            s.show(!window.is_fullscreen());
         }
         window.set_client_inset(px(0.));
         window.set_client_corner_radii(Corners::all(round));
