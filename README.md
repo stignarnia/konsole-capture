@@ -79,3 +79,7 @@ The last two aren't documented, so an update to either program could break them.
 
 Sessions are stored in `~/.local/share/konsole-capture/sessions.json`, readable only by you,
 because command lines can contain private things.
+
+## License
+
+[MIT](LICENSE)
